@@ -20,3 +20,29 @@ Compatible with OpenSearch Version 3.5.0
   `PUT opensearch-querqy-store/_doc/<id>`) is no longer checked at write time - validate it first with the config
   CLI (`put --validate-only`). If you ran a pre-release 2.0 build of `opensearch-querqy-core` on Amazon OpenSearch
   Service, delete its `.opensearch-querqy` index *before* updating or removing the plugin.
+<<<<<<< HEAD:release-notes/opensearch-querqy-2.0.os3.5.0.release-notes.md
+=======
+
+### Features
+* The CommonRules rewriter accepts a new, case-insensitive `boostMethod` config option (`ADDITIVE` - the default and
+  previous behaviour - or `MULTIPLICATIVE`)
+  ([#25](https://github.com/querqy/querqy-opensearch/issues/25)).
+
+### Changes
+* Built for OpenSearch 3.9.0 (Lucene 10.5.1)
+  ([#219](https://github.com/querqy/querqy-opensearch/issues/219)).
+* The jars bundled in the `opensearch-querqy-core` plugin zip no longer contain Maven `pom.xml` / `pom.properties`
+  files, which Amazon OpenSearch Service's plugin validation may reject.
+
+### Bug Fixes
+* A raw query in a rule (e.g. Common Rules `FILTER: * {"wildcard": {...}}`) is now rewritten against the shard
+  before it is turned into a Lucene query, as OpenSearch does for any query in a search request. Previously a raw
+  query that needs that rewrite - for instance a `wildcard` on a field the index doesn't map - failed the whole
+  search with "Rewrite first" instead of matching nothing.
+>>>>>>> 910bacc (Rewrite raw rule queries against the shard before building them):release-notes/opensearch-querqy-2.0.os3.9.0.release-notes.md
+
+### Bug Fixes
+* A raw query in a rule (e.g. Common Rules `FILTER: * {"wildcard": {...}}`) is now rewritten against the shard
+  before it is turned into a Lucene query, as OpenSearch does for any query in a search request. Previously a raw
+  query that needs that rewrite - for instance a `wildcard` on a field the index doesn't map - failed the whole
+  search with "Rewrite first" instead of matching nothing.
