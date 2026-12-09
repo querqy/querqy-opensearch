@@ -20,3 +20,9 @@ Compatible with OpenSearch Version 3.7.0
   `PUT opensearch-querqy-store/_doc/<id>`) is no longer checked at write time - validate it first with the config
   CLI (`put --validate-only`). If you ran a pre-release 2.0 build of `opensearch-querqy-core` on Amazon OpenSearch
   Service, delete its `.opensearch-querqy` index *before* updating or removing the plugin.
+
+### Bug Fixes
+* A raw query in a rule (e.g. Common Rules `FILTER: * {"wildcard": {...}}`) is now rewritten against the shard
+  before it is turned into a Lucene query, as OpenSearch does for any query in a search request. Previously a raw
+  query that needs that rewrite - for instance a `wildcard` on a field the index doesn't map - failed the whole
+  search with "Rewrite first" instead of matching nothing.
