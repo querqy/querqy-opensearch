@@ -31,6 +31,7 @@ import org.opensearch.common.xcontent.XContentType;
 import org.opensearch.core.xcontent.XContentParser;
 import org.opensearch.index.mapper.MappedFieldType;
 import org.opensearch.index.query.QueryShardContext;
+import org.opensearch.index.query.Rewriteable;
 import querqy.json.JsonProvider;
 import querqy.lucene.rewrite.infologging.InfoLogging;
 import querqy.lucene.rewrite.infologging.InfoLoggingContext;
@@ -347,6 +348,11 @@ public class DismaxSearchEngineRequestAdapter implements LuceneSearchEngineReque
 
     /**
      * <p>Parse a {@link RawQuery}. The RawQuery must be of type {@link QueryBuilderRawQuery} or {@link StringRawQuery}.</p>
+     * <p>The query builder is rewritten against the shard context before {@code toQuery(...)}: a raw query is not part
+     * of the search request's query tree, so OpenSearch's own rewrite phase never sees it, and some builders only work
+     * after a rewrite (e.g. {@code wildcard} on an unmapped field, which becomes {@code match_none}, and otherwise
+     * throws "Rewrite first"). Rewrites that need async actions, such as a {@code terms} lookup, are still not
+     * supported here.</p>
      *
      * @param rawQuery The raw query.
      * @return The Query parsed from the RawQuery.
@@ -357,13 +363,15 @@ public class DismaxSearchEngineRequestAdapter implements LuceneSearchEngineReque
 
         try {
             if (rawQuery instanceof QueryBuilderRawQuery) {
-                return ((QueryBuilderRawQuery) rawQuery).getQueryBuilder().toQuery(shardContext);
+                return Rewriteable.rewrite(((QueryBuilderRawQuery) rawQuery).getQueryBuilder(), shardContext)
+                        .toQuery(shardContext);
             }
             if (rawQuery instanceof StringRawQuery) {
                 final XContentParser parser = XContentHelper.createParser(shardContext.getXContentRegistry(), null,
                         new BytesArray(((StringRawQuery) rawQuery).getQueryString()), XContentType.JSON);
 
-                return shardContext.parseInnerQueryBuilder(parser).toQuery(shardContext);
+                return Rewriteable.rewrite(shardContext.parseInnerQueryBuilder(parser), shardContext)
+                        .toQuery(shardContext);
             }
 
             throw new IllegalArgumentException("Cannot handle RawQuery of type "+ rawQuery.getClass().getName());
