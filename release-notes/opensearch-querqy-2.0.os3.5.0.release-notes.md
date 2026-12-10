@@ -21,6 +21,11 @@ Compatible with OpenSearch Version 3.5.0
   CLI (`put --validate-only`). If you ran a pre-release 2.0 build of `opensearch-querqy-core` on Amazon OpenSearch
   Service, delete its `.opensearch-querqy` index *before* updating or removing the plugin.
 
+### Features
+* The CommonRules rewriter accepts a new, case-insensitive `boostMethod` config option (`ADDITIVE` - the default and
+  previous behaviour - or `MULTIPLICATIVE`)
+  ([#25](https://github.com/querqy/querqy-opensearch/issues/25)).
+
 ### Bug Fixes
 * A raw query in a rule (e.g. Common Rules `FILTER: * {"wildcard": {...}}`) is now rewritten against the shard
   before it is turned into a Lucene query, as OpenSearch does for any query in a search request. Previously a raw
