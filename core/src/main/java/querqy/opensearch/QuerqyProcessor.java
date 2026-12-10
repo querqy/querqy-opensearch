@@ -54,6 +54,15 @@ public class QuerqyProcessor {
         this.infoLoggingSink = infoLoggingSink;
     }
 
+    /**
+     * @return The sink for {@code info_logging} output (log4j in the plugin), or {@code null} if none was configured -
+     *         also used by the {@code querqy_rewrite} search pipeline request processor, which rewrites on the
+     *         coordinating node instead of per shard.
+     */
+    public Sink getInfoLoggingSink() {
+        return infoLoggingSink;
+    }
+
     public Query parseQuery(final QuerqyQueryBuilder queryBuilder, final QueryShardContext context)
             throws LuceneSearchEngineRequestAdapter.SyntaxException {
 
