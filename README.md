@@ -105,6 +105,12 @@ request has no `querqy` query anywhere in it - `false` fails clearly, `true` let
 unchanged. The response processor's `info_logging` (same shape as the query DSL's own `info_logging` field) sets
 a pipeline-level default for rewrite-chain logging; a query's own `info_logging` overrides it for that one query.
 
+**Logging to log4j:** info logging to log4j works through the pipeline too, with the same switches as without it -
+a rewriter's `info_logging.sinks: log4j` and the query's own `info_logging` (`type` and optional `id`) - and the
+same log message. It is logged once per request, on the coordinating node, and is independent of the response
+output: the response processor's `info_logging` default doesn't turn log4j output on, and a request processor
+without a response processor still logs to log4j. A query whose `info_logging` is set gets both outputs.
+
 **Limitation:** a rewriter that needs direct access to a shard's live index - `word_break_compound` configured
 with a shard-side `dictionaryField` - cannot run from this pipeline at all; the first search request that
 references it fails clearly rather than the rewriter silently doing the wrong thing. Configure it with

@@ -33,18 +33,25 @@ import querqy.model.ExpandedQuery;
 import querqy.model.MatchAllQuery;
 import querqy.model.QuerqyQuery;
 import querqy.lucene.QueryParsingController;
+import querqy.lucene.rewrite.infologging.InfoLogging;
+import querqy.lucene.rewrite.infologging.Sink;
 import querqy.opensearch.QuerqyProcessor;
 import querqy.opensearch.RewriteChainAndLogging;
 import querqy.opensearch.RewriterFactoryLoader;
 import querqy.opensearch.RewriterRef;
+import querqy.opensearch.infologging.LogPayloadType;
+import querqy.opensearch.infologging.SingleSinkInfoLogging;
 import querqy.opensearch.query.InfoLoggingSpec;
 import querqy.opensearch.query.MatchingQuery;
 import querqy.opensearch.query.QuerqyQueryBuilder;
 import querqy.opensearch.query.Rewriter;
 import querqy.rewrite.RewriteChain;
 import querqy.rewrite.RewriteChainOutput;
+import querqy.rewrite.logging.RewriteChainLog;
 import querqy.rewriter.commonrules.model.DecorateInstruction;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -66,6 +73,9 @@ import java.util.stream.Collectors;
  * and a request processor must finish all its mutation before returning - see the design notes this processor's
  * implementation plan recorded on OpenSearch's shard request cache and local-shard dispatch for why that's the
  * one real constraint this imposes.
+ * <p>
+ * Also delivers {@code info_logging} output to the plugin's {@link Sink} (log4j) - see {@link #logToSink} - since
+ * the shards never run the rewrite chain for a pre-rewritten query and so have nothing to log.
  */
 public class QuerqyRewriteRequestProcessor extends AbstractProcessor implements StatefulSearchRequestProcessor {
 
@@ -144,6 +154,8 @@ public class QuerqyRewriteRequestProcessor extends AbstractProcessor implements 
 
             queryBuilder.setPreRewritten(parsedInput.getUserQuery(), rewritten);
 
+            logToSink(queryBuilder, chainAndLogging.rewritersEnabledForLogging, output, adapter);
+
             if (rewritten.getFilterQueries() != null && !rewritten.getFilterQueries().isEmpty()) {
                 topLevelQuery = topLevelQuery.filter(buildFilterWrapper(queryBuilder, rewritten.getFilterQueries()));
             }
@@ -199,6 +211,54 @@ public class QuerqyRewriteRequestProcessor extends AbstractProcessor implements 
 
         wrapper.setPreRewritten(placeholderMainQuery, filterExpandedQuery);
         return wrapper;
+    }
+
+    /**
+     * Hands one {@code querqy} query's rewrite log to the plugin's {@code info_logging} {@link Sink} (log4j), under
+     * the same conditions and in the same shape as the per-shard path ({@code QuerqyProcessor#parseQuery} + {@code
+     * QueryParsingController#processRewriteLogging}): only if the query's own {@code info_logging.type} isn't
+     * {@code none}, and only for the rewriters whose stored config enables a log4j sink. The query's {@code
+     * info_logging.id} reaches the sink through {@link CoordinatorSearchEngineRequestAdapter#getInfoLoggingSpec()}.
+     * Logged once per request, here on the coordinating node. Independent of the response processor's {@code
+     * ext.querqy} output and of its pipeline-level {@code info_logging} default.
+     */
+    private void logToSink(final QuerqyQueryBuilder queryBuilder, final Set<String> rewritersEnabledForLogging,
+                           final RewriteChainOutput output, final CoordinatorSearchEngineRequestAdapter adapter) {
+
+        final Sink sink = querqyProcessor.getInfoLoggingSink();
+        final InfoLoggingSpec infoLoggingSpec = queryBuilder.getInfoLoggingSpec();
+        if (sink == null || infoLoggingSpec == null || infoLoggingSpec.getPayloadType() == LogPayloadType.NONE
+                || rewritersEnabledForLogging == null || rewritersEnabledForLogging.isEmpty()) {
+            return;
+        }
+
+        final RewriteChainLog rewriteChainLog = output.getRewriteLog().orElse(null);
+        if (rewriteChainLog == null || rewriteChainLog.getRewriteChain().isEmpty()) {
+            return;
+        }
+
+        final InfoLogging infoLogging = new SingleSinkInfoLogging(sink, rewritersEnabledForLogging);
+        for (final RewriteChainLog.RewriteLogEntry entry : rewriteChainLog.getRewriteChain()) {
+            if (infoLogging.isLoggingEnabledForRewriter(entry.getRewriterId())) {
+                infoLogging.log(toGenericList(adapter, entry.getActions()), entry.getRewriterId(), adapter);
+            }
+        }
+        infoLogging.endOfRequest(adapter);
+    }
+
+    /**
+     * The same JSON round trip {@code QueryParsingController#processRewriteLogging} applies to a rewriter's actions
+     * before logging them, so the log message looks exactly like the per-shard path's.
+     */
+    @SuppressWarnings("unchecked")
+    private static List<Object> toGenericList(final CoordinatorSearchEngineRequestAdapter adapter,
+                                              final Object value) {
+        try {
+            return (List<Object>) adapter.getJsonProvider().readValue(
+                    adapter.getJsonProvider().writeValueAsString(value), List.class);
+        } catch (final IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @SuppressWarnings("unchecked")

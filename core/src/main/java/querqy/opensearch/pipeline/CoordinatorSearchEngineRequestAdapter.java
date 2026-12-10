@@ -30,9 +30,11 @@ import querqy.lucene.rewrite.cache.TermQueryCache;
 import querqy.lucene.rewrite.infologging.InfoLoggingContext;
 import querqy.model.QuerqyQuery;
 import querqy.model.RawQuery;
+import querqy.opensearch.infologging.InfoLoggingSpecProvider;
 import querqy.opensearch.json.XContentJsonProvider;
 import querqy.opensearch.query.BoostingQueries;
 import querqy.opensearch.query.Generated;
+import querqy.opensearch.query.InfoLoggingSpec;
 import querqy.opensearch.query.QuerqyQueryBuilder;
 import querqy.opensearch.query.Rewriter;
 import querqy.opensearch.query.RewrittenQueries;
@@ -62,14 +64,18 @@ import java.util.stream.Collectors;
  * anything, so it returns a harmless placeholder that is built but never exercised.
  * <p>
  * Always builds an active, full-detail {@link RewriteLoggingConfig} covering every rewriter in use, independent of
- * the query's own {@code info_logging} field and of any rewriter's stored sink configuration - those gate the
- * separate, older {@code Log4jSink} delivery mechanism; this adapter's whole purpose is a different, new delivery
- * path (the {@code querqy_rewrite} response processor's {@code ext} output), so {@link #getRewriteLoggingConfig()}
- * always captures the data and lets the caller decide whether to use it (see {@code RewriterFactoryLoader}/{@code
+ * the query's own {@code info_logging} field and of any rewriter's stored sink configuration. The rewrite log feeds
+ * two outputs, and each applies its own switches to it: the {@code querqy_rewrite} response processor's {@code ext}
+ * output, and the {@code Log4jSink} (fed by the request processor, gated - as on the per-shard path - by the query's
+ * {@code info_logging} and each rewriter's {@code sinks: log4j}). See {@code RewriterFactoryLoader}/{@code
  * DismaxSearchEngineRequestAdapter#createRewriteLoggingConfig} for why relying on the per-shard derivation would
- * silently produce nothing unless every rewriter had also been tagged for log4j).
+ * silently produce nothing for the {@code ext} output unless every rewriter had also been tagged for log4j.
+ * <p>
+ * Implements {@link InfoLoggingSpecProvider} so that {@code Log4jSink#endOfRequest} can read the query's {@code
+ * info_logging} type and {@code id}.
  */
-public class CoordinatorSearchEngineRequestAdapter implements LuceneSearchEngineRequestAdapter {
+public class CoordinatorSearchEngineRequestAdapter implements LuceneSearchEngineRequestAdapter,
+        InfoLoggingSpecProvider {
 
     private final QuerqyQueryBuilder queryBuilder;
     private final RewriteChain rewriteChain;
@@ -232,8 +238,9 @@ public class CoordinatorSearchEngineRequestAdapter implements LuceneSearchEngine
 
     /**
      * Always empty: decoration/rewrite-log data is captured directly from this adapter's {@link #getContext()} and
-     * from the rewrite call's own {@code RewriteChainOutput.getRewriteLog()} - the older {@code Sink}/{@code
-     * InfoLogging} mechanism (log4j delivery) is not used here at all.
+     * from the rewrite call's own {@code RewriteChainOutput.getRewriteLog()}. The request processor hands that log to
+     * the {@code Sink} (log4j delivery) itself, after the rewrite chain has run, so no {@link InfoLoggingContext} is
+     * needed during the rewrite.
      */
     @Override
     public Optional<InfoLoggingContext> getInfoLoggingContext() {
@@ -364,6 +371,11 @@ public class CoordinatorSearchEngineRequestAdapter implements LuceneSearchEngine
     @Override
     public JsonProvider getJsonProvider() {
         return XContentJsonProvider.INSTANCE;
+    }
+
+    @Override
+    public Optional<InfoLoggingSpec> getInfoLoggingSpec() {
+        return Optional.ofNullable(queryBuilder.getInfoLoggingSpec());
     }
 
     private static UnsupportedOperationException luceneBuildingStageOnly(final String methodName) {
