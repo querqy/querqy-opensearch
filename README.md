@@ -29,11 +29,12 @@ unchanged.
 
 ## Upgrading to 2.0: rewriters must be saved again
 
-Since version 2.0, rewriter configurations and dictionaries are stored in the index `opensearch-querqy-store`. Before
-2.0, they were stored in `.opensearch-querqy` - the leading dot made it look like a system index, which it never was.
-**Nothing is migrated automatically**: after upgrading, save all your rewriters (and word-break dictionaries) again,
-via the REST API or the config CLI, then delete the old `.opensearch-querqy` index. Until you do, the plugin logs a
-warning on the elected cluster manager, and the config CLI prints one too.
+Since version 2.0, rewriter configurations are stored in the index `opensearch-querqy-store` (as are word-break
+dictionaries, which are new in 2.0). Before 2.0, rewriter configurations were stored in `.opensearch-querqy` - the
+leading dot made it look like a system index, which it never was. **Nothing is migrated automatically**: after
+upgrading, save all your rewriters again, via the REST API or the config CLI, then delete the old
+`.opensearch-querqy` index. Until you do, the plugin logs a warning on the elected cluster manager, and the config CLI
+prints one too.
 
 Pre-release 2.0 builds of `opensearch-querqy-core` used plugin-provided field types (`querqy_rewriter_config`,
 `querqy_term_corpus`) in that index. If you ran such a build on Amazon OpenSearch Service, delete its

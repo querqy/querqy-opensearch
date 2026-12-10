@@ -5,7 +5,7 @@ Compatible with OpenSearch Version 3.5.0
 * **The rewriter index was renamed from `.opensearch-querqy` to `opensearch-querqy-store`**
   ([#208](https://github.com/querqy/querqy-opensearch/issues/208)). The leading dot made the index look like a system
   index, which it never was. **Existing rewriter configurations are not migrated**: after upgrading, save all your
-  rewriters (and word-break dictionaries) again - via the REST API (`PUT /_plugins/_querqy/rewriter/{id}`) or the
+  rewriters again - via the REST API (`PUT /_plugins/_querqy/rewriter/{id}`) or the
   config CLI - and then delete the old `.opensearch-querqy` index. As long as the old index exists, the plugin logs
   a warning on the elected cluster manager and the config CLI prints one too. If you restrict index access (e.g.
   with fine-grained access control), grant your roles access to `opensearch-querqy-store` instead of

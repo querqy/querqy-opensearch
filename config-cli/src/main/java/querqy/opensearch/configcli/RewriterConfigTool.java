@@ -365,8 +365,8 @@ public final class RewriterConfigTool {
 
     static final String LEGACY_INDEX_WARNING = "WARNING: found the index '" + Constants.LEGACY_QUERQY_INDEX_NAME
             + "', which held rewriter configurations before Querqy for OpenSearch 2.0. It is no longer read - "
-            + "rewriters and dictionaries are now stored in '" + Constants.QUERQY_INDEX_NAME + "'. Save your "
-            + "rewriters (and dictionaries) again, then delete '" + Constants.LEGACY_QUERQY_INDEX_NAME + "'.";
+            + "rewriters are now stored in '" + Constants.QUERQY_INDEX_NAME + "'. Save your "
+            + "rewriters again, then delete '" + Constants.LEGACY_QUERQY_INDEX_NAME + "'.";
 
     /**
      * Prints {@link #LEGACY_INDEX_WARNING} to stderr if the pre-2.0 rewriter index still exists - stderr, so that

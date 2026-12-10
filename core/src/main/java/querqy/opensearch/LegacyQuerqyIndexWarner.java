@@ -45,8 +45,8 @@ public final class LegacyQuerqyIndexWarner implements ClusterStateListener {
     private static final Logger LOGGER = LogManager.getLogger(LegacyQuerqyIndexWarner.class);
 
     static final String WARNING = "Found the index [" + LEGACY_QUERQY_INDEX_NAME + "], which held Querqy rewriter "
-            + "configurations before Querqy for OpenSearch 2.0. It is no longer read: rewriters and dictionaries are "
-            + "now stored in [" + QUERQY_INDEX_NAME + "]. Save your rewriters (and dictionaries) again - via the REST "
+            + "configurations before Querqy for OpenSearch 2.0. It is no longer read: rewriters are "
+            + "now stored in [" + QUERQY_INDEX_NAME + "]. Save your rewriters again - via the REST "
             + "API or the config CLI - and then delete [" + LEGACY_QUERQY_INDEX_NAME + "].";
 
     private final ClusterService clusterService;
