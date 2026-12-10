@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -46,6 +47,7 @@ public class SimpleCommonRulesRewriterFactory extends OpenSearchRewriterFactory 
     public static final String CONF_RHS_QUERY_PARSER = "querqyParser";
     public static final String CONF_RULES = "rules";
     public static final String CONF_LOOKUP_PREPROCESSOR = "lookupPreprocessor";
+    public static final String CONF_BOOST_METHOD = "boostMethod";
 
     private static final SelectionStrategyFactory DEFAULT_SELECTION_STRATEGY_FACTORY =
             new ExpressionCriteriaSelectionStrategyFactory();
@@ -55,6 +57,8 @@ public class SimpleCommonRulesRewriterFactory extends OpenSearchRewriterFactory 
     private static final JsonProvider JSON_PROVIDER = XContentJsonProvider.INSTANCE;
 
     static final LookupPreprocessorType DEFAULT_LOOKUP_PREPROCESSOR_TYPE = LookupPreprocessorType.LOWERCASE;
+
+    static final BoostMethod DEFAULT_BOOST_METHOD = BoostMethod.ADDITIVE;
 
     private querqy.rewriter.commonrules.SimpleCommonRulesRewriterFactory delegate;
 
@@ -79,9 +83,13 @@ public class SimpleCommonRulesRewriterFactory extends OpenSearchRewriterFactory 
                 .map(LookupPreprocessorType::fromString)
                 .orElse(DEFAULT_LOOKUP_PREPROCESSOR_TYPE);
 
+        final BoostMethod boostMethod = ConfigUtils
+                .getEnumArg(config, CONF_BOOST_METHOD, BoostMethod.class, s -> s.toUpperCase(Locale.ROOT))
+                .orElse(DEFAULT_BOOST_METHOD);
+
         try {
             delegate = new querqy.rewriter.commonrules.SimpleCommonRulesRewriterFactory(rewriterId,
-                    new StringReader(rules), allowBooleanInput, BoostMethod.ADDITIVE,
+                    new StringReader(rules), allowBooleanInput, boostMethod,
                     querqyParser, selectionStrategyFactories,
                     DEFAULT_SELECTION_STRATEGY_FACTORY, false, lookupPreprocessorType, JSON_PROVIDER);
         } catch (final IOException e) {
@@ -113,9 +121,19 @@ public class SimpleCommonRulesRewriterFactory extends OpenSearchRewriterFactory 
         final LookupPreprocessorType lookupPreprocessorType = lookupPreprocessorTypeName
                 .map(LookupPreprocessorType::fromString)
                 .orElse(DEFAULT_LOOKUP_PREPROCESSOR_TYPE);
+
+        final BoostMethod boostMethod;
+        try {
+            boostMethod = ConfigUtils
+                    .getEnumArg(config, CONF_BOOST_METHOD, BoostMethod.class, s -> s.toUpperCase(Locale.ROOT))
+                    .orElse(DEFAULT_BOOST_METHOD);
+        } catch (final Exception e) {
+            return Collections.singletonList("Invalid attribute 'boostMethod': " + e.getMessage());
+        }
+
         try {
             new querqy.rewriter.commonrules.SimpleCommonRulesRewriterFactory(rewriterId,
-                    new StringReader(rules), allowBooleanInput, BoostMethod.ADDITIVE,querqyParser,
+                    new StringReader(rules), allowBooleanInput, boostMethod, querqyParser,
                     Collections.emptyMap(),
                     DEFAULT_SELECTION_STRATEGY_FACTORY, false, lookupPreprocessorType, JSON_PROVIDER);
         } catch (final IOException e) {
