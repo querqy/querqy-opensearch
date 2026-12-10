@@ -25,6 +25,10 @@ Compatible with OpenSearch Version 3.7.0
 * The CommonRules rewriter accepts a new, case-insensitive `boostMethod` config option (`ADDITIVE` - the default and
   previous behaviour - or `MULTIPLICATIVE`)
   ([#25](https://github.com/querqy/querqy-opensearch/issues/25)).
+* Info logging to log4j (`info_logging` with `type` and optional `id`, plus a rewriter's `sinks: log4j`) now also
+  works when the query is rewritten by the `querqy_rewrite` search pipeline - logged once per request on the
+  coordinating node, with the same log message as without the pipeline, and combinable with the response
+  processor's `ext.querqy` output.
 
 ### Bug Fixes
 * A raw query in a rule (e.g. Common Rules `FILTER: * {"wildcard": {...}}`) is now rewritten against the shard
