@@ -10,25 +10,16 @@ Compatible with OpenSearch Version 3.7.0
   a warning on the elected cluster manager and the config CLI prints one too. If you restrict index access (e.g.
   with fine-grained access control), grant your roles access to `opensearch-querqy-store` instead of
   `.opensearch-querqy`.
-* **No write-time validation of rewriter and dictionary documents**
-  ([#209](https://github.com/querqy/querqy-opensearch/issues/209)). The plugin no longer registers custom field
-  types (`querqy_rewriter_config`, `querqy_term_corpus`) for the rewriter index: an index using a plugin-provided
-  field type can't be copied to a cluster without the plugin, which broke updating or uninstalling the plugin on
-  Amazon OpenSearch Service (blue/green deployment). The REST API and the config CLI still validate configurations
-  before saving them (the config CLI now also validates dictionaries locally), and the plugin verifies a
-  dictionary's content and checksum when it loads it. A document written directly to the index (e.g.
-  `PUT opensearch-querqy-store/_doc/<id>`) is no longer checked at write time - validate it first with the config
-  CLI (`put --validate-only`). If you ran a pre-release 2.0 build of `opensearch-querqy-core` on Amazon OpenSearch
-  Service, delete its `.opensearch-querqy` index *before* updating or removing the plugin.
 
 ### Features
 * The CommonRules rewriter accepts a new, case-insensitive `boostMethod` config option (`ADDITIVE` - the default and
   previous behaviour - or `MULTIPLICATIVE`)
   ([#25](https://github.com/querqy/querqy-opensearch/issues/25)).
-* Info logging to log4j (`info_logging` with `type` and optional `id`, plus a rewriter's `sinks: log4j`) now also
-  works when the query is rewritten by the `querqy_rewrite` search pipeline - logged once per request on the
-  coordinating node, with the same log message as without the pipeline, and combinable with the response
-  processor's `ext.querqy` output.
+* Querqy can now also run in a search pipeline: the `querqy_rewrite` request/response processor pair rewrites the
+  `querqy` query once, on the coordinating node, before the request is sent to the shards. This lets Querqy's
+  filter queries reach every leg of a `hybrid` (neural search) query, and the response processor returns Common
+  Rules `DECORATE` output and info logging in the search response under `ext.querqy`. Info logging to log4j works
+  in the pipeline, too. See [Running Querqy from a search pipeline](../README.md#running-querqy-from-a-search-pipeline-coordinator-side-rewriting) in the README.
 
 ### Bug Fixes
 * A raw query in a rule (e.g. Common Rules `FILTER: * {"wildcard": {...}}`) is now rewritten against the shard
