@@ -22,7 +22,6 @@ apply plugin: 'idea'
 apply plugin: 'opensearch.opensearchplugin'
 apply plugin: 'maven-publish'
 apply plugin: 'signing'
-apply plugin: 'distribution'
 
 
 opensearchplugin {
@@ -97,11 +96,17 @@ tasks.named('forbiddenApisTest') {
 testingConventions.enabled = false
 loggerUsageCheck.enabled = false
 
+def pomName = 'Querqy OpenSearch'
+def pomDescription = 'This is the OpenSearch plugin version of Querqy - a query preprocessing framework for Java-based search engines.'
+
 publishing {
     publications {
         mavenJava(MavenPublication) {
-            artifact(tasks.named("distZip")) {
-                builtBy(tasks.named("distZip"))
+            // The installable plugin zip. (This used to be the `distribution` plugin's distZip, which has no
+            // contents of its own: it only worked while it happened to have the same file name as bundlePlugin's
+            // zip, which stopped being the case when this module became the :rest-api subproject.)
+            artifact(tasks.named("bundlePlugin")) {
+                builtBy(tasks.named("bundlePlugin"))
             }
 
             groupId = 'org.querqy'
@@ -120,8 +125,8 @@ publishing {
             }
 
             pom {
-                name = 'Querqy Opensearch'
-                description = 'This is the Opensearch plugin version of Querqy - a query preprocessing framework for Java-based search engines.'
+                name = pomName
+                description = pomDescription
 
                 licenses {
                     license {
@@ -161,6 +166,14 @@ signing {
 
 tasks.named("signMavenJavaPublication") {
     dependsOn(tasks.named("bundlePlugin"))
+}
+
+// The nebula publish plugin that opensearch.opensearchplugin applies overwrites every publication's POM name and
+// description with the Gradle project's own (name "rest-api", description = opensearchplugin{}'s) - set ours again,
+// after it has run (see :core's build.gradle for why projectsEvaluated rather than afterEvaluate).
+gradle.projectsEvaluated {
+    publishing.publications.mavenJava.pom.name = pomName
+    publishing.publications.mavenJava.pom.description = pomDescription
 }
 
 javadoc {
