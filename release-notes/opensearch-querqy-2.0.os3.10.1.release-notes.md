@@ -23,7 +23,7 @@ Compatible with OpenSearch Version 3.10.1
 
 ### Changes
 * Built for OpenSearch 3.10.1 (Lucene 10.6.0)
-  ([#219](https://github.com/querqy/querqy-opensearch/issues/219)).
+  ([#246](https://github.com/querqy/querqy-opensearch/pull/246)).
 * The jars bundled in the `opensearch-querqy-core` plugin zip no longer contain Maven `pom.xml` / `pom.properties`
   files, which Amazon OpenSearch Service's plugin validation may reject.
 
