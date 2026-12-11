@@ -150,6 +150,11 @@ tasks.withType(Javadoc).configureEach {
     options.addStringOption('Xdoclint:-missing', '-quiet')
 }
 
+def pomName = 'Querqy OpenSearch Core'
+def pomDescription = 'Core module of the Querqy OpenSearch plugin - the querqy query, the rewriters, and ' +
+        'index-based rewriter config management, but no ActionPlugin REST/transport API. ' +
+        'Installable where ActionPlugin is unsupported, e.g. Amazon OpenSearch Service.'
+
 publishing {
     publications {
         mavenJava(MavenPublication) {
@@ -173,10 +178,8 @@ publishing {
             }
 
             pom {
-                name = 'Querqy Opensearch Core'
-                description = 'Core module of the Querqy OpenSearch plugin - the querqy query, the rewriters, and ' +
-                        'index-based rewriter config management, but no ActionPlugin REST/transport API. ' +
-                        'Installable where ActionPlugin is unsupported, e.g. Amazon OpenSearch Service.'
+                name = pomName
+                description = pomDescription
 
                 licenses {
                     license {
@@ -236,4 +239,9 @@ gradle.projectsEvaluated {
     publishing.publications.mavenJava.artifactId = 'opensearch-querqy-core'
     publishing.publications.nebula.groupId = 'org.querqy'
     publishing.publications.nebula.artifactId = 'opensearch-querqy-core'
+    // The nebula publish plugin that opensearch.opensearchplugin applies also overwrites every publication's POM
+    // name and description with the Gradle project's own (name "core", description = opensearchplugin{}'s) - set
+    // ours again, after it has run.
+    publishing.publications.mavenJava.pom.name = pomName
+    publishing.publications.mavenJava.pom.description = pomDescription
 }
