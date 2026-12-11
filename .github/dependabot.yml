@@ -8,3 +8,10 @@ updates:
     labels:
       - "dependabot"
       - "automation"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependabot"
+      - "automation"
