@@ -1,6 +1,9 @@
 ## Version 2.0.os3.10.1 Release Notes
 Compatible with OpenSearch Version 3.10.1
 
+All changes below are relative to the 1.2.x releases. Compared with 2.0.os3.9.0, this release changes nothing except
+that it is built for OpenSearch 3.10.1.
+
 ### Breaking Changes
 * **The rewriter index was renamed from `.opensearch-querqy` to `opensearch-querqy-store`**
   ([#208](https://github.com/querqy/querqy-opensearch/issues/208)). The leading dot made the index look like a system
