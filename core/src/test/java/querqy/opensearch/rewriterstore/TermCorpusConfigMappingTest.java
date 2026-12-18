@@ -21,10 +21,12 @@ package querqy.opensearch.rewriterstore;
 import org.opensearch.test.OpenSearchTestCase;
 import querqy.rewriter.wordbreak.TermCorpus;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.zip.GZIPOutputStream;
 
 public class TermCorpusConfigMappingTest extends OpenSearchTestCase {
 
@@ -235,5 +237,52 @@ public class TermCorpusConfigMappingTest extends OpenSearchTestCase {
         final IOException e = expectThrows(IOException.class,
                 () -> TermCorpusConfigMapping.buildVerifiedTermCorpus(corpus));
         assertTrue(e.getMessage(), e.getMessage().contains(TermCorpusConfigMapping.FIELD_CHECKSUM));
+    }
+
+    public void testReadDataAcceptsDataAtTheLimit() throws Exception {
+        final byte[] data = "haus\t10\nboot\t5\n".getBytes(StandardCharsets.UTF_8);
+        for (final boolean gzip : new boolean[] {true, false}) {
+            final Map<String, Object> corpus = TermCorpusConfigMapping.getCorpus("d", TermCorpusConfigMapping
+                    .toLuceneSource("d", TermCorpusConfigMapping.FORMAT_TSV_DF, gzip, null, null, data, null));
+            assertArrayEquals(data, TermCorpusConfigMapping.readData(corpus, data.length));
+            assertNotNull(TermCorpusConfigMapping.buildVerifiedTermCorpus(corpus, data.length));
+        }
+    }
+
+    public void testReadDataRejectsUncompressedDataOverTheLimit() throws Exception {
+        final byte[] data = "haus\t10\nboot\t5\n".getBytes(StandardCharsets.UTF_8);
+        final Map<String, Object> corpus = TermCorpusConfigMapping.getCorpus("d", TermCorpusConfigMapping
+                .toLuceneSource("d", TermCorpusConfigMapping.FORMAT_TSV_DF, false, null, null, data, null));
+
+        final IOException e = expectThrows(IOException.class,
+                () -> TermCorpusConfigMapping.buildVerifiedTermCorpus(corpus, data.length - 1));
+        assertTrue(e.getMessage(), e.getMessage().contains("larger than the maximum"));
+    }
+
+    /**
+     * A store-index writer can save a small gzip stream that expands enormously (a "gzip bomb"). Decoding must stop
+     * as soon as the limit is passed: 64 MiB of zeros compresses to about 64 KiB, and must be refused at a 1 KiB
+     * limit without being inflated in full.
+     */
+    public void testReadDataRejectsGzipBomb() throws Exception {
+        final ByteArrayOutputStream compressed = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzipOut = new GZIPOutputStream(compressed)) {
+            final byte[] zeros = new byte[1024 * 1024];
+            for (int i = 0; i < 64; i++) {
+                gzipOut.write(zeros);
+            }
+        }
+        assertTrue(compressed.size() < 1024 * 1024);
+
+        final Map<String, Object> corpus = new HashMap<>();
+        corpus.put(TermCorpusConfigMapping.FIELD_FORMAT, TermCorpusConfigMapping.FORMAT_TSV_DF);
+        corpus.put(TermCorpusConfigMapping.FIELD_GZIP, true);
+        corpus.put(TermCorpusConfigMapping.FIELD_CHECKSUM, "sha256:irrelevant");
+        corpus.put(TermCorpusConfigMapping.FIELD_DATA,
+                java.util.Base64.getEncoder().encodeToString(compressed.toByteArray()));
+
+        final IOException e = expectThrows(IOException.class,
+                () -> TermCorpusConfigMapping.buildVerifiedTermCorpus(corpus, 1024));
+        assertTrue(e.getMessage(), e.getMessage().contains("larger than the maximum of 1024 bytes"));
     }
 }

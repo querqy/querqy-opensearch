@@ -317,6 +317,12 @@ public final class RewriterConfigTool {
                                                      final Integer hashFunctions, final Integer numDocs)
             throws IOException {
         final byte[] tsvBytes = Files.readAllBytes(Path.of(file));
+        if (tsvBytes.length > TermCorpusConfigMapping.DEFAULT_MAX_UNCOMPRESSED_BYTES) {
+            System.err.println("Warning: dictionary '" + id + "' is " + tsvBytes.length + " bytes uncompressed, above "
+                    + "the default limit of " + TermCorpusConfigMapping.DEFAULT_MAX_UNCOMPRESSED_BYTES + " bytes. "
+                    + "Nodes will refuse to load it unless querqy.dictionary.max_uncompressed_size is raised in "
+                    + "opensearch.yml.");
+        }
         final Map<String, Object> source = TermCorpusConfigMapping.toLuceneSource(id, format, true, numDocs,
                 hashFunctions, tsvBytes, System.currentTimeMillis());
         validateDictionarySource(id, source);

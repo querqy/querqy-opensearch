@@ -21,6 +21,10 @@ package querqy.opensearch;
 import org.opensearch.OpenSearchException;
 import org.opensearch.ResourceNotFoundException;
 import org.opensearch.action.get.GetResponse;
+import org.opensearch.common.settings.Setting;
+import org.opensearch.common.settings.Settings;
+import org.opensearch.core.common.unit.ByteSizeUnit;
+import org.opensearch.core.common.unit.ByteSizeValue;
 import org.opensearch.indices.InvalidTypeNameException;
 import org.opensearch.threadpool.ThreadPool;
 import org.opensearch.transport.client.Client;
@@ -121,11 +125,36 @@ public final class DictionaryCorpusLoader {
         }
     }
 
+    /**
+     * The largest raw (uncompressed) dictionary this node will build. A {@code term_corpus} document is written by
+     * whoever can write to {@value querqy.opensearch.rewriterstore.Constants#QUERQY_INDEX_NAME}, and is decoded on
+     * every node that uses it, so without a limit a few megabytes of gzipped data could expand into gigabytes of
+     * heap on all nodes at once. Default 256mb; raise it for larger dictionaries. Decoding briefly needs two to
+     * three times this much heap per dictionary being built.
+     */
+    public static final Setting<ByteSizeValue> MAX_UNCOMPRESSED_SIZE = Setting.byteSizeSetting(
+            "querqy.dictionary.max_uncompressed_size",
+            new ByteSizeValue(TermCorpusConfigMapping.DEFAULT_MAX_UNCOMPRESSED_BYTES, ByteSizeUnit.BYTES),
+            new ByteSizeValue(1, ByteSizeUnit.BYTES),
+            new ByteSizeValue(Integer.MAX_VALUE - 8, ByteSizeUnit.BYTES), // the largest byte[] a JVM will allocate
+            Setting.Property.NodeScope);
+
+    private final long maxUncompressedBytes;
+
     private final ConcurrentHashMap<String, CachedCorpus> cache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, CompletableFuture<TermCorpus>> building = new ConcurrentHashMap<>();
 
     private volatile Client client;
     private volatile ThreadPool threadPool;
+
+    /** A loader with the default {@link #MAX_UNCOMPRESSED_SIZE}. */
+    public DictionaryCorpusLoader() {
+        this(Settings.EMPTY);
+    }
+
+    public DictionaryCorpusLoader(final Settings settings) {
+        this.maxUncompressedBytes = MAX_UNCOMPRESSED_SIZE.get(settings).getBytes();
+    }
 
     public void setClient(final Client client) {
         this.client = client;
@@ -200,7 +229,7 @@ public final class DictionaryCorpusLoader {
         }
 
         try {
-            final TermCorpus built = TermCorpusConfigMapping.buildVerifiedTermCorpus(corpus);
+            final TermCorpus built = TermCorpusConfigMapping.buildVerifiedTermCorpus(corpus, maxUncompressedBytes);
             cache.put(docId, new CachedCorpus(checksum, built));
             future.complete(built);
             return built;
