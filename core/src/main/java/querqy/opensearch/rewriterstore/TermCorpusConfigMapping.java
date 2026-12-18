@@ -116,6 +116,13 @@ public final class TermCorpusConfigMapping {
      */
     public static final String FORMAT_TSV_DF_COOC = "tsv_df_cooc";
 
+    /**
+     * The default for the largest raw (uncompressed) dictionary a node builds - see {@code
+     * DictionaryCorpusLoader#MAX_UNCOMPRESSED_SIZE}, the node setting that overrides it. Kept here rather than there
+     * so {@code config-cli}, which doesn't carry the server jar, can warn about a dictionary nodes would refuse.
+     */
+    public static final long DEFAULT_MAX_UNCOMPRESSED_BYTES = 256L * 1024 * 1024;
+
     private static final String CHECKSUM_ALGORITHM = "SHA-256";
     private static final String CHECKSUM_PREFIX = "sha256:";
 
@@ -243,9 +250,27 @@ public final class TermCorpusConfigMapping {
     }
 
     /**
+     * Like {@link #readData(Map, long)}, with no size limit. Only for callers that already trust the data, such as
+     * {@code config-cli} validating a file it read from local disk itself.
+     *
      * @return The raw TSV bytes: base64-decoded, then gunzipped iff {@link #isGzip(Map)}.
      */
     public static byte[] readData(final Map<String, Object> corpus) throws IOException {
+        return readData(corpus, Long.MAX_VALUE);
+    }
+
+    /**
+     * Decodes {@link #FIELD_DATA}, refusing to produce more than {@code maxBytes} of raw TSV. A stored dictionary is
+     * written by whoever can write to {@value Constants#QUERQY_INDEX_NAME}, and every node decodes it, so a few
+     * megabytes of gzipped zeros must not be able to expand into gigabytes of heap: the gzip stream is copied in
+     * bounded chunks and abandoned as soon as it exceeds {@code maxBytes}, without ever buffering the rest.
+     *
+     * @param maxBytes The largest raw (uncompressed) size accepted, in bytes
+     * @return The raw TSV bytes: base64-decoded, then gunzipped iff {@link #isGzip(Map)}.
+     * @throws IOException if {@code data} is missing, isn't valid base64/gzip, or its raw size exceeds {@code
+     * maxBytes}
+     */
+    public static byte[] readData(final Map<String, Object> corpus, final long maxBytes) throws IOException {
 
         final String base64 = (String) corpus.get(FIELD_DATA);
         if (base64 == null) {
@@ -260,14 +285,31 @@ public final class TermCorpusConfigMapping {
         }
 
         if (!isGzip(corpus)) {
+            if (decoded.length > maxBytes) {
+                throw tooLarge(maxBytes);
+            }
             return decoded;
         }
 
         try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
              GZIPInputStream gzipIn = new GZIPInputStream(new ByteArrayInputStream(decoded))) {
-            gzipIn.transferTo(bos);
+            final byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = gzipIn.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    throw tooLarge(maxBytes);
+                }
+                bos.write(buffer, 0, read);
+            }
             return bos.toByteArray();
         }
+    }
+
+    private static IOException tooLarge(final long maxBytes) {
+        return new IOException("'" + FIELD_DATA + "' is larger than the maximum of " + maxBytes
+                + " bytes once decompressed");
     }
 
     /**
@@ -310,7 +352,17 @@ public final class TermCorpusConfigMapping {
      * byte[])} fails
      */
     public static TermCorpus buildVerifiedTermCorpus(final Map<String, Object> corpus) throws IOException {
-        final byte[] rawData = readData(corpus);
+        return buildVerifiedTermCorpus(corpus, Long.MAX_VALUE);
+    }
+
+    /**
+     * Like {@link #buildVerifiedTermCorpus(Map)}, but refuses dictionaries whose raw (uncompressed) data exceeds
+     * {@code maxBytes} - see {@link #readData(Map, long)}. Used by {@code DictionaryCorpusLoader}, which builds
+     * whatever is stored in the index.
+     */
+    public static TermCorpus buildVerifiedTermCorpus(final Map<String, Object> corpus, final long maxBytes)
+            throws IOException {
+        final byte[] rawData = readData(corpus, maxBytes);
         verifyChecksum(corpus, rawData);
         return buildTermCorpus(corpus, rawData);
     }
