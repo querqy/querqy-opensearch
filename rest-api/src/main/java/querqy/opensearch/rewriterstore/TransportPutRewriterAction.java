@@ -28,6 +28,7 @@ import static querqy.opensearch.rewriterstore.PutRewriterAction.NAME;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.opensearch.core.action.ActionListener;
+import org.opensearch.action.ActionRequestValidationException;
 import org.opensearch.action.admin.indices.create.CreateIndexRequest;
 import org.opensearch.action.admin.indices.create.CreateIndexRequestBuilder;
 import org.opensearch.action.admin.indices.create.CreateIndexResponse;
@@ -87,6 +88,20 @@ public class TransportPutRewriterAction extends HandledTransportAction<PutRewrit
     @Override
     protected void doExecute(final Task task, final PutRewriterRequest request,
                              final ActionListener<PutRewriterResponse> listener) {
+
+        // Before anything else, so an invalid config neither creates the store index nor updates its mappings. Not
+        // part of PutRewriterRequest#validate(), which runs before the action filters - see there.
+        final ActionRequestValidationException invalidConfig;
+        try {
+            invalidConfig = request.validateRewriterConfiguration();
+        } catch (final Exception e) {
+            listener.onFailure(e);
+            return;
+        }
+        if (invalidConfig != null) {
+            listener.onFailure(invalidConfig);
+            return;
+        }
 
         final IndicesAdminClient indicesClient = client.admin().indices();
 
