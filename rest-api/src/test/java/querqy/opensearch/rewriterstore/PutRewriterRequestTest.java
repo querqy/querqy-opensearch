@@ -55,10 +55,34 @@ public class PutRewriterRequestTest extends OpenSearchTestCase {
         content.put("config", config);
 
         final PutRewriterRequest invalidRequest = new PutRewriterRequest("r8", content);
-        final ActionRequestValidationException validationResult = invalidRequest.validate();
+        final ActionRequestValidationException validationResult = invalidRequest.validateRewriterConfiguration();
         assertNotNull(validationResult);
         assertThat(validationResult.validationErrors(), Matchers.contains("an error message"));
 
+    }
+
+    /**
+     * validate() runs before the action filters, so it must leave the (potentially expensive) rewriter configuration
+     * check to validateRewriterConfiguration().
+     */
+    public void testValidateDoesNotValidateRewriterConfiguration() {
+
+        final Map<String, Object> content = new HashMap<>();
+        content.put("class", DummyOpenSearchRewriterFactory.class.getName());
+        final Map<String, Object> config = new HashMap<>();
+        config.put("error", "an error message");
+        content.put("config", config);
+
+        assertNull(new PutRewriterRequest("r8", content).validate());
+    }
+
+    public void testValidateRewriterConfigurationRejectsMissingClass() {
+
+        final ActionRequestValidationException validationResult = new PutRewriterRequest("r8",
+                Collections.emptyMap()).validateRewriterConfiguration();
+        assertNotNull(validationResult);
+        assertThat(validationResult.validationErrors(),
+                Matchers.contains(Matchers.containsString("Invalid definition of rewriter 'class'")));
     }
 
     public void testValidConfig() {
@@ -69,8 +93,8 @@ public class PutRewriterRequestTest extends OpenSearchTestCase {
         content.put("config", config);
 
         final PutRewriterRequest validRequest = new PutRewriterRequest("r8", content);
-        final ActionRequestValidationException validationResult = validRequest.validate();
-        assertNull(validationResult);
+        assertNull(validRequest.validate());
+        assertNull(validRequest.validateRewriterConfiguration());
 
     }
 
