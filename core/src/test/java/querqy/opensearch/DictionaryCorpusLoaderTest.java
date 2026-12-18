@@ -21,8 +21,10 @@ package querqy.opensearch;
 import static querqy.opensearch.rewriterstore.Constants.QUERQY_INDEX_NAME;
 
 import org.junit.After;
+import org.opensearch.OpenSearchException;
 import org.opensearch.ResourceNotFoundException;
 import org.opensearch.action.support.WriteRequest;
+import org.opensearch.common.settings.Settings;
 import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.indices.InvalidTypeNameException;
 import org.opensearch.plugins.Plugin;
@@ -119,6 +121,26 @@ public class DictionaryCorpusLoaderTest extends OpenSearchSingleNodeTestCase {
         assertNotSame(first.termCorpus, second.termCorpus);
         assertTrue(second.termCorpus.exists("boot"));
         assertFalse(second.termCorpus.exists("haus"));
+    }
+
+    public void testRefusesDictionaryAboveConfiguredMaxUncompressedSize() throws Exception {
+
+        ensureRewriterIndexExists();
+        writeTermCorpus("d", "haus\t10\nboot\t5\n", true);
+
+        final DictionaryCorpusLoader loader = new DictionaryCorpusLoader(Settings.builder()
+                .put(DictionaryCorpusLoader.MAX_UNCOMPRESSED_SIZE.getKey(), "8b").build());
+        loader.setClient(client());
+        loader.setThreadPool(getInstanceFromNode(org.opensearch.threadpool.ThreadPool.class));
+
+        final OpenSearchException e = expectThrows(OpenSearchException.class, () -> loader.load("d"));
+        assertNotNull(e.getCause());
+        assertTrue(e.getCause().getMessage(), e.getCause().getMessage().contains("larger than the maximum of 8 bytes"));
+    }
+
+    public void testDefaultMaxUncompressedSize() {
+        assertEquals(TermCorpusConfigMapping.DEFAULT_MAX_UNCOMPRESSED_BYTES,
+                DictionaryCorpusLoader.MAX_UNCOMPRESSED_SIZE.get(Settings.EMPTY).getBytes());
     }
 
     public void testLoadBeforeSetClientFailsClearly() {
