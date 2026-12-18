@@ -71,7 +71,7 @@ public class QuerqyCorePlugin extends Plugin implements SearchPlugin, SearchPipe
     protected final RewriterCacheSweeper rewriterCacheSweeper;
 
     public QuerqyCorePlugin(final Settings settings) {
-        dictionaryCorpusLoader = new DictionaryCorpusLoader();
+        dictionaryCorpusLoader = new DictionaryCorpusLoader(settings);
         rewriterShardContexts = new RewriterShardContexts(settings, dictionaryCorpusLoader);
         querqyProcessor = new QuerqyProcessor(rewriterShardContexts, new Log4jSink());
         pipelineRewriterCacheHandle = new PipelineRewriterCacheHandle();
@@ -126,7 +126,8 @@ public class QuerqyCorePlugin extends Plugin implements SearchPlugin, SearchPipe
                 RewriterShardContext.CACHE_EXPIRE_AFTER_WRITE,
                 RewriterShardContext.CACHE_EXPIRE_AFTER_READ,
                 RewriterShardContext.CACHE_REFRESH_AFTER_WRITE,
-                RewriterCacheSweeper.SWEEP_INTERVAL);
+                RewriterCacheSweeper.SWEEP_INTERVAL,
+                DictionaryCorpusLoader.MAX_UNCOMPRESSED_SIZE);
 
     }
 
