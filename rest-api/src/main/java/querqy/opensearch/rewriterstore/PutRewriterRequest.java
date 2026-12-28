@@ -51,16 +51,21 @@ public class PutRewriterRequest extends ActionRequest {
         this.content = content;
     }
 
+    /**
+     * Cheap, structural checks only: whether {@code class} names an allowed rewriter factory, the
+     * {@code info_logging} sinks and the {@code revision}. OpenSearch calls this before the action filters, and with
+     * them any permission checks, have run, so it must not do anything expensive. The rewriter's own configuration
+     * is checked by {@link #validateRewriterConfiguration()}, which {@code TransportPutRewriterAction} calls once the
+     * request has passed the action filters.
+     */
     @Override
     @SuppressWarnings("unchecked")
     public ActionRequestValidationException validate() {
 
-        final OpenSearchRewriterFactory esRewriterFactory;
         try {
-            esRewriterFactory = OpenSearchRewriterFactory.loadInstance(rewriterId, content, "class");
+            OpenSearchRewriterFactory.loadInstance(rewriterId, content, "class");
         } catch (final Exception e) {
-            return ValidateActions.addValidationError("Invalid definition of rewriter 'class': " + e.getMessage(),
-                    null);
+            return invalidClass(e);
         }
 
         final Map<String, Object> loggingConfig = (Map<String, Object>) content.get("info_logging");
@@ -98,13 +103,33 @@ public class PutRewriterRequest extends ActionRequest {
             }
         }
 
+        return null;
+    }
+
+    /**
+     * Checks the rewriter's {@code config} with its factory's {@link OpenSearchRewriterFactory#validateConfiguration}.
+     * This typically parses the full rule set, so it is not part of {@link #validate()}: {@code
+     * TransportPutRewriterAction#doExecute} calls it after the action filters have run, before anything is written.
+     *
+     * @return The validation errors, or null if the configuration is valid
+     */
+    @SuppressWarnings("unchecked")
+    public ActionRequestValidationException validateRewriterConfiguration() {
+
+        final OpenSearchRewriterFactory osRewriterFactory;
+        try {
+            osRewriterFactory = OpenSearchRewriterFactory.loadInstance(rewriterId, content, "class");
+        } catch (final Exception e) {
+            return invalidClass(e);
+        }
+
         final List<String> errors = AccessController.doPrivileged(
                 () -> {
 
                     try {
                         final Map<String, Object> config = (Map<String, Object>) content.getOrDefault("config",
                                 Collections.emptyMap());
-                        return esRewriterFactory.validateConfiguration(config);
+                        return osRewriterFactory.validateConfiguration(config);
 
                     } catch (final Exception e) {
                         throw new RuntimeException(e);
@@ -118,6 +143,10 @@ public class PutRewriterRequest extends ActionRequest {
         }
 
         return null;
+    }
+
+    private static ActionRequestValidationException invalidClass(final Exception e) {
+        return ValidateActions.addValidationError("Invalid definition of rewriter 'class': " + e.getMessage(), null);
     }
 
     @Override
